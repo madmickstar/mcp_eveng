@@ -510,6 +510,15 @@ that scales with server hardware — each `pnetN` maps to one physical or
 virtual NIC on the host, so `"cloud10"` and beyond are deliberately *not*
 recognized aliases; they fall through as literal (invalid) type strings.
 
+**Type availability check (0.11.1).** Before creating anything,
+`add_lab_network` compares the resolved type (case-insensitive) with the
+server's live `list_network_types`. A type the server doesn't have — e.g.
+`pnet1`/`cloud1` on a host that only has `pnet0` — returns an error listing
+the available types and nothing is sent, because EVE-NG itself only replies
+HTTP 400 `Cannot add network to the lab (20021)`. Several networks may share
+one type (e.g. two clouds both on `pnet0`). If the list can't be read, the
+check is skipped and EVE-NG decides.
+
 **`edit_lab_network(lab_path, network_id, ...)`** is the partial-update
 counterpart to `add_lab_network`, same pattern as `edit_lab`/`edit_lab_node`
 — only supplied fields are changed. This is what `connect_interface` uses

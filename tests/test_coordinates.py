@@ -17,6 +17,8 @@ from mcp.server.fastmcp import FastMCP
 from mcp_eveng.coordinates import normalize_coordinate
 from mcp_eveng.tools import networks, nodes
 
+_TYPES = {"status": "success", "data": {"bridge": "bridge", "pnet0": "pnet0"}}
+
 
 def test_normalize_none_stays_none() -> None:
     assert normalize_coordinate(None) is None
@@ -39,6 +41,7 @@ def test_normalize_rejects_bool() -> None:
 
 async def test_add_lab_network_function_converts_int_coordinates() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = _TYPES
     client.add_lab_network.return_value = {"status": "success"}
 
     await networks.add_lab_network(client, "/lab.unl", "bridge", name="OOB2", left=77, top=816)
@@ -48,6 +51,7 @@ async def test_add_lab_network_function_converts_int_coordinates() -> None:
 
 async def test_add_lab_network_zero_int_is_kept_not_defaulted() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = _TYPES
     client.add_lab_network.return_value = {"status": "success"}
 
     await networks.add_lab_network(client, "/lab.unl", "bridge", left=0, top=0)
@@ -120,6 +124,7 @@ async def test_registered_add_lab_network_accepts_int_coordinates() -> None:
     # Exact call from the production log that failed with
     # "Input should be a valid string [type=string_type, input_value=77, input_type=int]".
     client = AsyncMock()
+    client.list_network_types.return_value = _TYPES
     client.add_lab_network.return_value = {"status": "success"}
     mcp = _server_with(networks, client)
 
@@ -134,6 +139,7 @@ async def test_registered_add_lab_network_accepts_int_coordinates() -> None:
 
 async def test_registered_add_lab_network_still_accepts_string_coordinates() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = _TYPES
     client.add_lab_network.return_value = {"status": "success"}
     mcp = _server_with(networks, client)
 

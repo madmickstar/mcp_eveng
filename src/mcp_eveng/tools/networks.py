@@ -27,6 +27,17 @@ GetClient = Callable[[], Awaitable[EvengClient]]
 _CLOUD_ALIASES = {"cloud": "pnet0", **{f"cloud{i}": f"pnet{i}" for i in range(10)}}
 
 
+async def _available_network_types(client: EvengClient) -> list[str]:
+    """Return the network type names this server accepts, sorted.
+
+    Empty when the list can't be read (unexpected response shape) -- callers
+    treat that as "can't check" and never block on it.
+    """
+    types_result = await client.list_network_types()
+    types_data = types_result.get("data") or {}
+    return sorted(types_data) if isinstance(types_data, dict) else []
+
+
 async def list_lab_networks(client: EvengClient, lab_path: str, network_id: int | None = None) -> dict[str, Any]:
     """List all networks in a lab, or get a single network by id."""
     return await client.list_lab_networks(lab_path, network_id)
@@ -58,6 +69,13 @@ async def add_lab_network(
     limit, confirmed against EVE-NG's own documentation), so `cloud`/
     `cloud0` through `cloud9` are the only recognized aliases.
 
+    The resolved type is then checked against the server's live
+    `list_network_types` before anything is sent: a type that server
+    doesn't have (e.g. `pnet1` on a host that only has `pnet0`) returns an
+    error listing the available types, because EVE-NG itself would answer
+    only HTTP 400 "Cannot add network to the lab (20021)" with no reason.
+    If the list can't be read the check is skipped and EVE-NG decides.
+
     EVE-NG's network-creation endpoint requires "left"/"top" to always be
     present in the payload -- confirmed live, the same class of bug as
     add_lab_node's (missing "left" causes a silent failure here: EVE-NG
@@ -86,10 +104,8 @@ async def add_lab_network(
     """
     async with lab_lock(lab_path):
         if not network_type.strip():
-            types_result = await client.list_network_types()
-            types_data = types_result.get("data") or {}
-            type_names = sorted(types_data) if isinstance(types_data, dict) else []
-            if not type_names:
+            listed_types = await _available_network_types(client)
+            if not listed_types:
                 return {
                     "status": "error",
                     "message": (
@@ -100,22 +116,21 @@ async def add_lab_network(
             return {
                 "status": "selection_required",
                 "message": (
-                    f"{len(type_names)} network type(s) available:\n{format_numbered(type_names)}\n\n"
+                    f"{len(listed_types)} network type(s) available:\n{format_numbered(listed_types)}\n\n"
                     "Call add_lab_network again with `network_type` set to the exact name, "
                     'its number from this list, or "cloud"/"cloud0"-"cloud9" (resolved to '
                     "pnet0-pnet9 -- what the GUI calls Cloud0-Cloud9)."
                 ),
-                "data": {"types": type_names},
+                "data": {"types": listed_types},
             }
 
         resolved_network_type = network_type.strip()
+        type_names: list[str] | None = None  # fetched at most once per call
         cloud_alias = _CLOUD_ALIASES.get(resolved_network_type.lower())
         if cloud_alias is not None:
             resolved_network_type = cloud_alias
         elif resolved_network_type.isdigit():
-            types_result = await client.list_network_types()
-            types_data = types_result.get("data") or {}
-            type_names = sorted(types_data) if isinstance(types_data, dict) else []
+            type_names = await _available_network_types(client)
             idx = int(resolved_network_type)
             if 1 <= idx <= len(type_names):
                 resolved_network_type = type_names[idx - 1]
@@ -128,6 +143,36 @@ async def add_lab_network(
                     ),
                     "data": {"types": type_names},
                 }
+
+        # Refuse a type this server doesn't have *before* calling EVE-NG. EVE-NG
+        # answers an unknown type (e.g. pnet1 on a host with only pnet0) with a
+        # bare HTTP 400 "Cannot add network to the lab (20021)" that says nothing
+        # about why, so agents just retry the same bad type. If the list can't
+        # be read we don't block -- EVE-NG then decides, as before.
+        if type_names is None:
+            type_names = await _available_network_types(client)
+        if type_names:
+            exact = {t.lower(): t for t in type_names}.get(resolved_network_type.lower())
+            if exact is None:
+                hint = ""
+                if cloud_alias is not None:
+                    hint = (
+                        f' "{network_type.strip()}" maps to {cloud_alias}, which is not present '
+                        "on this EVE-NG server (each pnetN needs its own bridge/NIC on the host)."
+                    )
+                return {
+                    "status": "error",
+                    "message": (
+                        f"Network type {resolved_network_type!r} is not available on this EVE-NG "
+                        f"server, so nothing was sent.{hint} Available types:\n"
+                        f"{format_numbered(type_names)}\n\n"
+                        "Call add_lab_network again with one of these exact names. "
+                        "To reuse an existing cloud, use the same type again "
+                        "(several networks can share e.g. pnet0)."
+                    ),
+                    "data": {"types": type_names},
+                }
+            resolved_network_type = exact
 
         norm_left = normalize_coordinate(left)
         norm_top = normalize_coordinate(top)
@@ -414,6 +459,11 @@ def register(mcp: FastMCP, get_client: GetClient, enabled: Callable[[str], bool]
             fixed set of exactly 10 (confirmed against EVE-NG's own
             documentation); the API itself only ever accepts the bare
             pnetN form.
+
+            The type is checked against `list_network_types` before anything
+            is sent. A type this server doesn't have (e.g. "pnet1" when only
+            "pnet0" exists) is refused with the list of available types
+            instead of EVE-NG's opaque error 20021 -- pick one from that list.
 
             Args:
                 lab_path: REQUIRED on every call. Full path to the .unl lab file.
