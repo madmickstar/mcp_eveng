@@ -7,6 +7,9 @@ from mcp_eveng.tools import folders, networks, users
 
 def make_client(**method_returns) -> AsyncMock:
     client = AsyncMock()
+    # Readable-but-empty list: the add_lab_network type check is skipped, so
+    # tests that don't care about it just see their type forwarded unchanged.
+    client.list_network_types.return_value = {"status": "success", "data": {}}
     for name, value in method_returns.items():
         getattr(client, name).return_value = value
     return client
@@ -217,7 +220,7 @@ async def test_add_lab_network_type_by_exact_name_does_not_prompt() -> None:
 
     await networks.add_lab_network(client, "/User1/Lab 1.unl", "bridge")
 
-    client.list_network_types.assert_not_awaited()
+    # Name is given, so no selection prompt (the live list is still read to validate it).
     client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", "bridge", name=None, left="0", top="0")
 
 
@@ -226,7 +229,6 @@ async def test_add_lab_network_type_cloud_alias_resolves_to_pnet0() -> None:
 
     await networks.add_lab_network(client, "/User1/Lab 1.unl", "cloud")
 
-    client.list_network_types.assert_not_awaited()
     client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", "pnet0", name=None, left="0", top="0")
 
 
@@ -250,7 +252,8 @@ async def test_add_lab_network_type_cloud_alias_is_case_insensitive() -> None:
 async def test_add_lab_network_type_cloud10_is_not_a_recognized_alias() -> None:
     # Only cloud0-cloud9 exist (10 total, confirmed against EVE-NG's own
     # docs) -- "cloud10" must fall through as a literal (invalid) type,
-    # not silently resolve to something.
+    # not silently resolve to something. (Type list unreadable here, so the
+    # new availability check is skipped and the literal is forwarded.)
     client = make_client(add_lab_network={"status": "success"})
 
     await networks.add_lab_network(client, "/User1/Lab 1.unl", "cloud10")
@@ -280,6 +283,81 @@ async def test_add_lab_network_type_by_number_out_of_range_is_error() -> None:
 
     assert result["status"] == "error"
     client.add_lab_network.assert_not_awaited()
+
+
+PRO_TYPES = {
+    k: k for k in ("bridge", "pnet0", "nat0", "internal", "internal2", "internal3", "private", "private2", "private3")
+}
+
+
+def _client_with_types(types: dict | None = None) -> AsyncMock:
+    client = AsyncMock()
+    client.list_network_types.return_value = {"status": "success", "data": types if types is not None else PRO_TYPES}
+    client.add_lab_network.return_value = {"status": "success"}
+    return client
+
+
+async def test_add_lab_network_unavailable_pnet_is_refused_without_calling_eveng() -> None:
+    # Regression: pnet1/pnet2 on a server that only has pnet0 gave EVE-NG's opaque
+    # HTTP 400 / error 20021 and agents kept retrying the same type.
+    for bad in ("pnet1", "pnet2"):
+        client = _client_with_types()
+
+        result = await networks.add_lab_network(client, "/User1/Lab 1.unl", bad, name="OOB2")
+
+        assert result["status"] == "error"
+        assert bad in result["message"]
+        assert "pnet0" in result["message"]
+        assert result["data"]["types"] == sorted(PRO_TYPES)
+        client.add_lab_network.assert_not_awaited()
+
+
+async def test_add_lab_network_unavailable_cloud_alias_is_refused_and_explained() -> None:
+    client = _client_with_types()
+
+    result = await networks.add_lab_network(client, "/User1/Lab 1.unl", "cloud1")
+
+    assert result["status"] == "error"
+    assert "cloud1" in result["message"] and "pnet1" in result["message"]
+    client.add_lab_network.assert_not_awaited()
+
+
+async def test_add_lab_network_available_types_are_forwarded() -> None:
+    for good in ("bridge", "pnet0", "nat0", "internal2", "private3", "cloud0", "cloud"):
+        client = _client_with_types()
+
+        await networks.add_lab_network(client, "/User1/Lab 1.unl", good)
+
+        expected = "pnet0" if good.startswith("cloud") else good
+        client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", expected, name=None, left="0", top="0")
+
+
+async def test_add_lab_network_type_match_is_case_insensitive_and_sends_exact_name() -> None:
+    client = _client_with_types()
+
+    await networks.add_lab_network(client, "/User1/Lab 1.unl", "PNET0")
+
+    client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", "pnet0", name=None, left="0", top="0")
+
+
+async def test_add_lab_network_unreadable_type_list_does_not_block() -> None:
+    for payload in ({"status": "success", "data": {}}, {"status": "success"}, {"status": "success", "data": []}):
+        client = AsyncMock()
+        client.list_network_types.return_value = payload
+        client.add_lab_network.return_value = {"status": "success"}
+
+        await networks.add_lab_network(client, "/User1/Lab 1.unl", "pnet1")
+
+        client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", "pnet1", name=None, left="0", top="0")
+
+
+async def test_add_lab_network_fetches_type_list_once_for_numeric_choice() -> None:
+    client = _client_with_types()
+
+    await networks.add_lab_network(client, "/User1/Lab 1.unl", "1")
+
+    assert client.list_network_types.await_count == 1
+    client.add_lab_network.assert_awaited_once_with("/User1/Lab 1.unl", "bridge", name=None, left="0", top="0")
 
 
 async def test_edit_lab_network_requires_at_least_one_field() -> None:

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
+### Fixed
+- **`add_lab_network` now refuses a network type the server doesn't have, instead of
+  forwarding it to EVE-NG.** On a PRO server that only has `pnet0`, asking for
+  `pnet1`/`pnet2` (or `cloud1`/`cloud2`, which resolve to them) made EVE-NG answer
+  HTTP 400 `Cannot add network to the lab (20021)` with no reason, and agents
+  retried the same bad type. The resolved type is now checked, case-insensitively,
+  against the live `list_network_types` before anything is sent; an unknown type
+  returns an error that lists the available types (and says when a `cloudN` alias
+  points at a `pnetN` the server lacks). A valid type is sent with the server's
+  exact spelling. If the type list can't be read, the check is skipped and EVE-NG
+  decides, as before. A numeric choice reuses the single list fetch.
+- Several networks can share one type (e.g. two clouds on `pnet0`); the refusal
+  message says so.
+
 ## [0.11.0] - 2026-11-18
 
 Unified release combining three independently developed changes made on top

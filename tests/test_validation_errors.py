@@ -129,6 +129,7 @@ async def test_the_rewritten_text_is_what_gets_logged(caplog: pytest.LogCaptureF
 
 async def test_valid_call_is_untouched() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = {"status": "success", "data": {"bridge": "bridge"}}
     client.add_lab_network.return_value = {"status": "success"}
     mcp = _server_with(networks, client)
 

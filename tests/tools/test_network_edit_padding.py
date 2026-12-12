@@ -158,6 +158,7 @@ async def test_registered_edit_lab_network_name_plus_icon_unchanged() -> None:
 
 async def test_add_lab_network_forwards_icon_when_given() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = {"status": "success", "data": {"bridge": "bridge"}}
     client.add_lab_network.return_value = {"status": "success"}
 
     await networks.add_lab_network(client, LAB, "bridge", name="n", icon="Cloud-2D-Blue-S.svg")
@@ -167,6 +168,7 @@ async def test_add_lab_network_forwards_icon_when_given() -> None:
 
 async def test_add_lab_network_omits_icon_when_not_given_so_client_default_applies() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = {"status": "success", "data": {"bridge": "bridge"}}
     client.add_lab_network.return_value = {"status": "success"}
 
     await networks.add_lab_network(client, LAB, "bridge")
@@ -176,6 +178,7 @@ async def test_add_lab_network_omits_icon_when_not_given_so_client_default_appli
 
 async def test_registered_add_lab_network_accepts_icon() -> None:
     client = AsyncMock()
+    client.list_network_types.return_value = {"status": "success", "data": {"bridge": "bridge"}}
     client.add_lab_network.return_value = {"status": "success"}
 
     await _server(client).call_tool(
