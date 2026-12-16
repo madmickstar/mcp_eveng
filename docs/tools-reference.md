@@ -694,6 +694,32 @@ direct call, no prior "open" step required. `edit_lab(lab_path, ...)` is
 the tool that actually changes a lab's metadata (name, description,
 author, version, notes) and needs an exact `lab_path`, not a search string.
 
+**Labs shared with you (PRO): `list_shared_lab` and `open_shared_lab`.** A
+lab another user shared with you is not a normal lab, so it has its own tools
+and `open_lab` is not used for it. It is listed under `/Shared` as
+`<lab name>.unl (<owner username>)` (each user sees only the labs shared with
+them), but its real path is the owner's (`/Users/<owner>/<lab>.unl`). The web
+UI sends `GET /labs/<real path>/<spy>` before loading it, and so does
+`open_shared_lab`. This is not in EVE-NG's public API docs; it comes from the
+web UI's network traffic.
+
+Workflow: `list_shared_lab` → `open_shared_lab(name)` → pass the returned
+`lab_path` to every other lab tool. Never use a `/Shared/...` path.
+
+- `list_shared_lab()` returns only labs shared with you (no folders, no other
+  labs): `name` (`<lab name> (<owner username>)`), `owner`, `lab_path`, `spy`,
+  `modified`, `locked`.
+- `open_shared_lab(name, selection="")` — `name` is
+  `<lab name> (<owner username>)`, e.g. `VXLAN EVPN (username.ai)`; `.unl` is
+  optional and case is ignored. An exact name wins, otherwise a substring is
+  used. A missing or unknown name returns the naming rule plus the available
+  labs. If several match, they are numbered and you re-call with `selection`
+  (number or full name). The result has `lab_path`, `owner`, `spy`, `lock` and
+  `shared_context_loaded` (should be `true`; if the context request fails the
+  lab is still read, `false` is reported and a warning is added).
+- Both are PRO-only: they refuse on Community and are `disabled` in
+  `tools.env.comm.example`.
+
 **`list_node_templates` only shows templates with an image installed, by
 default.** EVE-NG's built-in catalog has ~180 templates, but most servers
 only have images uploaded for a handful of them — the rest can't actually

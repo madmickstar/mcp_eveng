@@ -40,7 +40,7 @@ from .config import MCPTransportSettings, Transport, get_mcp_settings
 from .dependencies import close_client, get_client
 from .tool_config import load_tool_status, make_enabled_predicate
 from .tool_logging import ToolCallLoggingFastMCP, build_log_handlers
-from .tools import capture, console, folders, labs, meta, networks, nodes, quality, system, users
+from .tools import capture, console, folders, labs, meta, networks, nodes, quality, shared_labs, system, users
 
 logger = logging.getLogger("mcp_eveng")
 
@@ -102,7 +102,11 @@ def create_server(settings: MCPTransportSettings | None = None, transport: Trans
         instructions=(
             "Tools for automating an EVENG network emulator instance: manage "
             "folders, users, labs, nodes and networks, and start/stop/wipe nodes. "
-            "Call get_status first to confirm connectivity."
+            "Call get_status first to confirm connectivity. "
+            "Labs another user shared with you (PRO) are handled by their own tools: "
+            "list_shared_lab, then open_shared_lab with the name exactly as listed, "
+            "'<lab name> (<owner username>)'. Then pass the returned lab_path (the owner's "
+            "real path, never a /Shared/... path) to every other lab tool."
         ),
         host=settings.host,
         port=settings.port,
@@ -131,7 +135,7 @@ def create_server(settings: MCPTransportSettings | None = None, transport: Trans
         # done serving requests.
     )
 
-    for module in (system, folders, users, labs, networks, nodes, quality, capture, meta, console):
+    for module in (system, folders, users, labs, shared_labs, networks, nodes, quality, capture, meta, console):
         module.register(mcp, get_client, enabled)
 
     return mcp

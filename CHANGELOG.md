@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-13
+
+### Added
+- **Labs shared with you (EVE-NG PRO) get their own tools: `list_shared_lab` and
+  `open_shared_lab`.** A shared lab is not a normal lab: it is listed under `/Shared`
+  as `<lab name>.unl (<owner username>)` (every user sees a different list), lives at
+  the owner's real path (`/Users/<owner>/<lab>.unl`), and the PRO web UI sends
+  `GET /labs/<real path>/<spy>` ("User has been loaded") before loading it. None of
+  this is in EVE-NG's public API docs; it comes from the web UI's own network traffic.
+  - `list_shared_lab` reads `/Shared` and returns only the labs shared with the logged-in
+    user -- no folders, no other labs -- each named `<lab name> (<owner username>)`.
+  - `open_shared_lab(name, selection)` takes that name (`.unl` optional, case-insensitive;
+    exact match wins, otherwise substring), sends the context request, then reads the lab.
+    A missing, unknown or ambiguous name returns the expected naming rule plus the labs
+    available (numbered, re-call with `selection`). The result carries `lab_path`,
+    `owner`, `spy`, `lock` and `shared_context_loaded`, and tells the agent to use
+    `lab_path` -- never a `/Shared/...` path -- in every other lab tool. If the context
+    request fails the lab is still read and a warning says so.
+  - Both refuse on Community edition, are enabled in `tools.env.pro.example` and
+    disabled in `tools.env.comm.example`, and are described in the server `instructions`.
+  - `open_lab` stays for your own labs; its description and its "no lab found" message
+    now point at the shared tools.
+- `EvengClient.load_lab_context()`.
+
 ## [0.11.1] - 2026-12-10
 
 ### Fixed

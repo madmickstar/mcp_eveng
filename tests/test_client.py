@@ -1110,3 +1110,17 @@ async def test_stop_node_without_node_id_still_uses_bulk_endpoint(
     await client.stop_node(_LAB)
 
     assert _stop_urls(httpx_mock) == ["labs/User1/Lab%201.unl/nodes/stop"]
+
+
+async def test_load_lab_context_requests_real_path_plus_spy(
+    client: EvengClient, base_url: str, httpx_mock: HTTPXMock
+) -> None:
+    httpx_mock.add_response(
+        method="GET",
+        url=f"{base_url}/labs/Users/bob/SRMPLS.unl/13",
+        json={"status": "success", "code": 200, "message": "User has been loaded (90002).", "data": {}},
+    )
+
+    result = await client.load_lab_context("/Users/bob/SRMPLS.unl", 13)
+
+    assert result["status"] == "success"

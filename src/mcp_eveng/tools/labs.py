@@ -608,6 +608,10 @@ async def open_lab(client: EvengClient, name: str, search_path: str = "/", selec
     either the list number or the lab's full name/path (case-insensitive)
     to pick which one to open.
 
+    This is for your own labs. A lab another user shared with you (PRO,
+    listed under /Shared as "<lab> (<owner>)") needs `list_shared_lab` /
+    `open_shared_lab` instead.
+
     This is read-only: there is no "open a lab for editing" session in
     EVE-NG's API the way there is in its web GUI -- every change (adding a
     node, adding a network, editing metadata) is just its own direct API
@@ -627,7 +631,11 @@ async def open_lab(client: EvengClient, name: str, search_path: str = "/", selec
     if not candidates:
         return {
             "status": "cancelled",
-            "message": f"No lab found matching {name!r} under {search_path!r}.",
+            "message": (
+                f"No lab found matching {name!r} under {search_path!r}. "
+                "If it is a lab another user shared with you (PRO), it is not opened with this tool: "
+                "use `list_shared_lab` and `open_shared_lab` instead."
+            ),
         }
 
     if len(candidates) == 1:
@@ -750,6 +758,10 @@ def register(mcp: FastMCP, get_client: GetClient, enabled: Callable[[str], bool]
         @mcp.tool(name="open_lab")
         async def _open_lab(name: str = "", search_path: str = "/", selection: str = "") -> dict[str, Any]:
             """Look up a lab by path or name substring, report its lock status, and suggest next steps.
+
+            For your own labs. A lab another user shared with you (PRO,
+            shown under /Shared as "<lab> (<owner>)") is NOT opened with
+            this tool: use `list_shared_lab` then `open_shared_lab`.
 
             Read-only -- there is no "open for editing" session in EVE-NG's
             API the way there is in its web GUI; every change (add a node, add

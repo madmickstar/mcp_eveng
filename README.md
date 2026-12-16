@@ -267,13 +267,14 @@ server is running, and it's what every edition-aware behavior below
 derives from (`edition.is_pro_edition`). An unrecognized or missing
 version string is treated as Community, the more conservative assumption.
 
-Five tools genuinely behave differently by edition — confirmed against
+Several tools genuinely behave differently by edition — confirmed against
 EVE-NG's own official [features-compare page](https://www.eve-ng.net/index.php/features-compare/),
 live testing, or both:
 
 - `connect_interface` — Pro and Community versions both support this MCP tool. Community version requires nodes to be stopped; Pro does not.
 - `export_node` — Pro only.
 - `share_lab` — Pro only.
+- `list_shared_lab` / `open_shared_lab` — Pro only (labs another user shared with you).
 - `set_link_quality` / `get_link_quality` — Pro only.
 - `list_captures` / `get_capture` — Pro only.
 
@@ -310,6 +311,8 @@ and why these six specifically differ.
 | | `create_lab` | Creates a new lab. | ✅ | ✅ |
 | | `edit_lab` | Edits a lab's metadata. | ✅ | ✅ |
 | | `share_lab` | Shares a lab with one or more users. | | ✅ |
+| | `list_shared_lab` | Lists only the labs other users shared with you (`<lab name> (<owner username>)`). | | ✅ |
+| | `open_shared_lab` | Opens a lab shared with you by that name; returns the real `lab_path` to use in other lab tools. | | ✅ |
 | | `move_lab` | Moves a lab to a different folder. | ✅ | ✅ |
 | | `delete_lab` | Deletes a lab. Requires user confirmation before it does anything. Disabled by default. | ✅ | ✅ |
 | | `get_lab_topology` | Gets a lab's node/network topology. | ✅ | ✅ |
@@ -409,7 +412,7 @@ mcp-eveng/
 │   └── banner.png
 ├── .env.example             # shared config for both mcp-eveng and mcp-relay -- copy to .env
 ├── tools.env.pro.example    # per-tool enable/disable config, PRO -- copy to tools.env
-├── tools.env.comm.example   # same, Community edition (disables 2 PRO-only tools)
+├── tools.env.comm.example   # same, Community edition (disables 4 PRO-only tools)
 └── .github/workflows/       # CI + PyPI publish
 ```
 

@@ -510,6 +510,17 @@ class EvengClient:
             payload["sat"] = sat
         return await self._post("/labs", json=payload)
 
+    async def load_lab_context(self, lab_path: str, spy: int | str) -> JsonDict:
+        """`GET /api/labs/<lab path>/<spy>` -- what EVE-NG PRO's web UI sends first
+        when a lab is opened from "/Shared".
+
+        Not in EVE-NG's public API docs; the request and its response
+        ("User has been loaded (90002)", carrying `labuser`, `spy`,
+        `lab`) were captured from the PRO web UI's network traffic. `spy`
+        is the value the "/Shared" listing returns for that lab.
+        """
+        return await self._get(f"/labs{_quote_path(lab_path)}/{quote(str(spy), safe='')}")
+
     async def edit_lab(self, lab_path: str, **fields: Any) -> JsonDict:
         return await self._put(f"/labs{_quote_path(lab_path)}", json=fields)
 

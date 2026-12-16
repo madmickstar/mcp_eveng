@@ -82,6 +82,8 @@ def test_tools_env_pro_example_enables_edition_gated_tools() -> None:
 
     assert status["export_node"] is True
     assert status["share_lab"] is True
+    assert status["list_shared_lab"] is True
+    assert status["open_shared_lab"] is True
 
 
 def test_tools_env_comm_example_disables_edition_gated_tools() -> None:
@@ -94,6 +96,8 @@ def test_tools_env_comm_example_disables_edition_gated_tools() -> None:
 
     assert status["export_node"] is False
     assert status["share_lab"] is False
+    assert status["list_shared_lab"] is False
+    assert status["open_shared_lab"] is False
 
 
 def test_tools_env_comm_example_lists_user_management_tools_same_as_pro() -> None:
@@ -117,7 +121,7 @@ def test_tools_env_comm_example_lists_user_management_tools_same_as_pro() -> Non
         assert comm_raw[tool] == pro_raw[tool] == "disabled"
 
 
-def test_tools_env_comm_example_has_full_parity_with_pro_except_five_tools() -> None:
+def test_tools_env_comm_example_has_full_parity_with_pro_except_seven_tools() -> None:
     # The two files must list exactly the same set of tools -- Community
     # only differs from PRO in *values*, never in which tools are even
     # mentioned, except for export_node/share_lab/set_link_quality/
@@ -131,10 +135,18 @@ def test_tools_env_comm_example_has_full_parity_with_pro_except_five_tools() -> 
 
     assert set(pro_raw.keys()) == set(comm_raw.keys())
     differing = {k for k in pro_raw if pro_raw[k] != comm_raw[k]}
-    assert differing == {"export_node", "share_lab", "set_link_quality", "get_link_quality", "list_satellites"}
+    assert differing == {
+        "export_node",
+        "share_lab",
+        "list_shared_lab",
+        "open_shared_lab",
+        "set_link_quality",
+        "get_link_quality",
+        "list_satellites",
+    }
 
 
-def test_tools_env_comm_example_disables_exactly_fourteen_tools() -> None:
+def test_tools_env_comm_example_disables_exactly_sixteen_tools() -> None:
     # End-to-end functional check via make_enabled_predicate (what
     # actually gets registered), not just individual assertions: exactly
     # the six user-management tools plus
@@ -166,6 +178,8 @@ def test_tools_env_comm_example_disables_exactly_fourteen_tools() -> None:
         "create_lab",
         "edit_lab",
         "share_lab",
+        "list_shared_lab",
+        "open_shared_lab",
         "move_lab",
         "delete_lab",
         "get_lab_topology",
@@ -203,6 +217,8 @@ def test_tools_env_comm_example_disables_exactly_fourteen_tools() -> None:
         "delete_user",
         "list_user_roles",
         "share_lab",
+        "list_shared_lab",
+        "open_shared_lab",
         "export_node",
         "set_link_quality",
         "get_link_quality",

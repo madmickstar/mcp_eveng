@@ -30,6 +30,8 @@ EXPECTED_TOOLS = {
     "create_lab",
     "edit_lab",
     "share_lab",
+    "list_shared_lab",
+    "open_shared_lab",
     "move_lab",
     "delete_lab",
     "get_lab_topology",
